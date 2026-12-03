@@ -119,7 +119,8 @@
             ).then(res => res.json());
         } catch (err) {
             throw new Error(
-                "Failed to check for updates due to a network error!"
+                "Failed to check for updates due to a network error!",
+                { cause: err }
             );
         }
 

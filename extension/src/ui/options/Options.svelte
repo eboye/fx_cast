@@ -3,7 +3,6 @@
 
     import Bridge from "./Bridge.svelte";
     import Whitelist from "./Whitelist.svelte";
-    (void Bridge, Whitelist);
 
     import logger from "../../lib/logger";
 

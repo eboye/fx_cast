@@ -13,7 +13,7 @@ if ((process as any).pkg) {
     );
     native = native.exports;
 } else {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     native = require("bindings")("dns_sd");
 }
 

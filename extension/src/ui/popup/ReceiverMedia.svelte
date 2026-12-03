@@ -74,7 +74,7 @@
         }
 
         if (showImage && metadata?.images?.length) {
-            let imageSet: string[] = [];
+            const imageSet: string[] = [];
             for (const image of metadata.images) {
                 let sizeString = image.url;
                 if (image.width) sizeString += ` ${image.width}w`;
@@ -317,7 +317,7 @@
                     on:change={ev => {
                         if (!status.activeTrackIds) return;
 
-                        let activeTrackIds = status.activeTrackIds.filter(
+                        const activeTrackIds = status.activeTrackIds.filter(
                             trackId => trackId !== activeTextTrackId
                         );
 

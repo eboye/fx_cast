@@ -198,10 +198,6 @@ type UpdateListener = (isAlive: boolean) => void;
 type SendMessageCallback = [(() => void)?, ((err: CastError) => void)?];
 
 export default class Session {
-    #loadMediaRequest?: LoadRequest;
-    #loadMediaSuccessCallback?: (media: Media) => void;
-    #loadMediaErrorCallback?: (err: CastError) => void;
-
     get #messageListeners() {
         const messageListeners = sessionMessageListeners.get(this);
         if (!messageListeners)
@@ -376,9 +372,6 @@ export default class Session {
             errorCallback?.(new CastError(ErrorCode.INVALID_PARAMETER));
             return;
         }
-
-        this.#loadMediaSuccessCallback = successCallback;
-        this.#loadMediaErrorCallback = errorCallback;
 
         loadRequest.sessionId = this.sessionId;
         this.#sendMediaMessage(loadRequest)

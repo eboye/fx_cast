@@ -1,5 +1,3 @@
-import { v4 as uuid } from "uuid";
-
 import { Logger } from "../../../lib/logger";
 import { getEstimatedTime } from "../../utils";
 import type { SenderMediaMessage } from "../types";
@@ -58,8 +56,6 @@ export function createMedia(
 type UpdateListener = (isAlive: boolean) => void;
 
 export default class Media {
-    #id = uuid();
-
     get #updateListeners() {
         const updateListeners = mediaUpdateListeners.get(this);
         if (!updateListeners)

@@ -107,7 +107,7 @@
 
     let port: Nullable<Port> = null;
     let browserWindow: Nullable<browser.windows.Window> = null;
-    let resizeObserver = new ResizeObserver(() => fitWindowHeight());
+    const resizeObserver = new ResizeObserver(() => fitWindowHeight());
 
     window.addEventListener("resize", fitWindowHeight);
 

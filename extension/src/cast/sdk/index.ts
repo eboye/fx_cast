@@ -199,7 +199,6 @@ export default class {
                 if (status.media) {
                     const media = createMedia(
                         [status.sessionId, status.media.mediaSessionId],
-                        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
                         sessionSendMediaMessage.get(session)!
                     );
                     updateMedia(media, status.media);

@@ -89,7 +89,7 @@ function parseConfig(configPath: string) {
     try {
         config = JSON.parse(fs.readFileSync(configPath, { encoding: "utf-8" }));
     } catch (err) {
-        throw new Error(`Failed to parse config file!`);
+        throw new Error(`Failed to parse config file!`, { cause: err });
     }
 
     // Resolve key/cert paths relative to config

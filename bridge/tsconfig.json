@@ -2,7 +2,7 @@
     "extends": "../tsconfig",
     "include": ["./src/**/*", "./@types/**/*"],
     "compilerOptions": {
-        "lib": ["ES2020.String", "DOM"],
+        "lib": ["ES2020.String", "ES2022.Error", "DOM"],
         "verbatimModuleSyntax": false
     }
 }
