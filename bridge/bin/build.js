@@ -178,10 +178,15 @@ endlocal
             case "linux":
             case "darwin": {
                 launcherPath += ".sh";
+                /**
+                 * exec: don't keep the shell alive as a parent process.
+                 * --lite-mode: the bridge has no hot code paths, so skip V8's
+                 * optimizing compilers (~20% less resident memory).
+                 */
                 fs.writeFileSync(
                     launcherPath,
                     `#!/usr/bin/env sh
-NODE_PATH="${modulesDir}" node $(dirname $0)/src/main.js --__name $(basename $0) "$@"
+NODE_PATH="${modulesDir}" exec node --lite-mode "$(dirname "$0")/src/main.js" --__name "$(basename "$0")" "$@"
 `
                 );
                 break;

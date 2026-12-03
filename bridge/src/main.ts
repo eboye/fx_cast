@@ -1,87 +1,99 @@
 import fs from "fs";
 import path from "path";
 
-import yargs from "yargs";
-
 import type { DaemonOpts } from "./daemon";
 
 import { applicationName, applicationVersion } from "../config.json";
 import { StdioMessenger } from "./bridge/messaging";
 
-const argv = yargs()
-    .scriptName(applicationName)
-    .usage("$0 [args]")
-    .help()
-    .alias("help", "h")
-    .version(`v${applicationVersion}`)
-    .alias("version", "v")
-    .config("config", parseConfig)
-    .option("daemon", {
-        alias: "d",
-        describe: `Launch in daemon mode. This starts a WebSocket server that \
+/**
+ * Firefox launches the bridge as a native messaging host with only the
+ * manifest path and extension ID as arguments (plus the launcher script's
+ * internal `--__name`). No CLI options to parse there, so skip loading yargs,
+ * which alone accounts for ~13 MB of the bridge's resident memory.
+ */
+function hasCliOptions(args: string[]) {
+    return args.some(arg => arg.startsWith("-") && !arg.startsWith("--__name"));
+}
+
+async function parseCliArgs() {
+    const { default: yargs } = await import("yargs");
+
+    return yargs()
+        .scriptName(applicationName)
+        .usage("$0 [args]")
+        .help()
+        .alias("help", "h")
+        .version(`v${applicationVersion}`)
+        .alias("version", "v")
+        .config("config", parseConfig)
+        .option("daemon", {
+            alias: "d",
+            describe: `Launch in daemon mode. This starts a WebSocket server that \
 the extension can be configured to connect to under bridge options.`,
-        type: "boolean"
-    })
-    .option("host", {
-        alias: "n",
-        describe: `Host for daemon WebSocket server. This must match the host \
+            type: "boolean"
+        })
+        .option("host", {
+            alias: "n",
+            describe: `Host for daemon WebSocket server. This must match the host \
 set in the extension options.`,
-        default: "localhost"
-    })
-    .option("port", {
-        alias: "p",
-        describe: `Port number for daemon WebSocket server. This must match \
+            default: "localhost"
+        })
+        .option("port", {
+            alias: "p",
+            describe: `Port number for daemon WebSocket server. This must match \
 the port set in the extension options.`,
-        default: 9556
-    })
-    .option("password", {
-        alias: "P",
-        describe: `Set an optional password for the daemon WebSocket server. \
+            default: 9556
+        })
+        .option("password", {
+            alias: "P",
+            describe: `Set an optional password for the daemon WebSocket server. \
 This must match the password set in the extension options.
 Note: If using this option it is highly recommended that you enable secure \
 connections to avoid leaking plaintext passwords!`,
-        type: "string"
-    })
-    .option("secure", {
-        alias: "s",
-        describe: `Use a secure HTTPS server for WebSocket connections. \
+            type: "string"
+        })
+        .option("secure", {
+            alias: "s",
+            describe: `Use a secure HTTPS server for WebSocket connections. \
 Requires key/cert file options to be specified.`,
-        type: "boolean",
-        default: false
-    })
-    .option("key-file", {
-        alias: "k",
-        describe: `Path to the private key PEM file to use for the \
+            type: "boolean",
+            default: false
+        })
+        .option("key-file", {
+            alias: "k",
+            describe: `Path to the private key PEM file to use for the \
 HTTPS server.`,
-        type: "string"
-    })
-    .option("cert-file", {
-        alias: "c",
-        describe: `Path to the certificate PEM file to use for the \
+            type: "string"
+        })
+        .option("cert-file", {
+            alias: "c",
+            describe: `Path to the certificate PEM file to use for the \
 HTTPS server.`,
-        type: "string"
-    })
-    .check(argv => {
-        // Ensure valid port range
-        if (argv.port < 1025 || argv.port > 65535) {
-            throw new Error("Invalid port specified!");
-        }
-        // Ensure secure options are valid
-        if (argv.secure) {
-            if (!argv["key-file"] || !argv["cert-file"]) {
-                throw new Error("Missing required key/cert files.");
+            type: "string"
+        })
+        .check(argv => {
+            // Ensure valid port range
+            if (argv.port < 1025 || argv.port > 65535) {
+                throw new Error("Invalid port specified!");
             }
-            if (
-                !fs.existsSync(argv["key-file"]) ||
-                !fs.existsSync(argv["cert-file"])
-            ) {
-                throw new Error("Specified key/cert files do not exist.");
+            // Ensure secure options are valid
+            if (argv.secure) {
+                if (!argv["key-file"] || !argv["cert-file"]) {
+                    throw new Error("Missing required key/cert files.");
+                }
+                if (
+                    !fs.existsSync(argv["key-file"]) ||
+                    !fs.existsSync(argv["cert-file"])
+                ) {
+                    throw new Error("Specified key/cert files do not exist.");
+                }
             }
-        }
 
-        return true;
-    })
-    .parseSync(process.argv);
+            return true;
+        })
+        .parseSync(process.argv);
+}
 
 /** Reads and parses yargs config file. */
 function parseConfig(configPath: string) {
@@ -105,6 +117,13 @@ function parseConfig(configPath: string) {
 }
 
 async function main() {
+    if (!hasCliOptions(process.argv.slice(2))) {
+        const bridge = await import("./bridge");
+        bridge.run(new StdioMessenger());
+        return;
+    }
+
+    const argv = await parseCliArgs();
     if (argv.daemon) {
         const daemon = await import("./daemon");
         const daemonOpts: DaemonOpts = {
