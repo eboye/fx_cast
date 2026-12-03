@@ -37,6 +37,10 @@
 
     "manifest_version": 3,
 
+    "content_security_policy": {
+        "extension_pages": "script-src 'self'; object-src 'self'"
+    },
+
     "options_ui": {
         "page": "ui/options/index.html"
     },

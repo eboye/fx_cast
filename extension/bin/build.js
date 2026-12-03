@@ -113,14 +113,14 @@ const buildOpts = {
                         })
                     );
 
-                    // In development, allow eval for source maps
-                    if (argv.mode !== "production") {
-                        manifest.content_security_policy = {
-                            extension_pages:
-                                "script-src 'self' 'unsafe-eval'; object-src 'self'"
-                        };
-                    }
-
+                    /**
+                     * Note: manifest.json sets an explicit CSP. Without it
+                     * (or with an invalid MV3 one, e.g. 'unsafe-eval'),
+                     * Firefox applies its default MV3 CSP which includes
+                     * `upgrade-insecure-requests`, rewriting the backup
+                     * bridge's ws:// URL to wss:// and breaking daemon
+                     * connections.
+                     */
                     fs.writeFileSync(
                         `${outPath}/manifest.json`,
                         JSON.stringify(manifest)
