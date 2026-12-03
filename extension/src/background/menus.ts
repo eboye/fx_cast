@@ -1,10 +1,10 @@
 import logger from "../lib/logger";
 import options from "../lib/options";
 
-import * as menuIds from "../menuIds";
 import { MenuId } from "../menuIds";
 
 import castManager from "./castManager";
+import { isIpAddressHost } from "../lib/matchPattern";
 
 const _ = browser.i18n.getMessage;
 
@@ -261,6 +261,13 @@ async function updateWhitelistMenu(pageUrl?: string) {
             ? url.hostname.substring(url.hostname.indexOf(".") + 1)
             : url.hostname;
 
+    /**
+     * Subdomain wildcards only make sense for domain names. For IP
+     * address hosts, splitting on dots produces nonsense patterns like
+     * `*.168.1.10` (#289).
+     */
+    const canMatchSubdomains = !isIpAddressHost(url.hostname);
+
     const portlessOrigin = `${url.protocol}//${url.hostname}`;
 
     const patternRecommended = `${portlessOrigin}/*`;
@@ -333,28 +340,30 @@ async function updateWhitelistMenu(pageUrl?: string) {
         patternWildcardProtocol
     );
 
-    whitelistChildMenuPatterns.set(
-        browser.menus.create({
-            id: MenuId.WhitelistWildcardSubdomain,
-            title: _(
-                "contextAddToWhitelistAdvancedAdd",
-                patternWildcardSubdomain
-            ),
-            parentId: MenuId.Whitelist
-        }),
-        patternWildcardSubdomain
-    );
-    whitelistChildMenuPatterns.set(
-        browser.menus.create({
-            id: MenuId.WhitelistWildcardProtocolAndSubdomain,
-            title: _(
-                "contextAddToWhitelistAdvancedAdd",
-                patternWildcardProtocolAndSubdomain
-            ),
-            parentId: MenuId.Whitelist
-        }),
-        patternWildcardProtocolAndSubdomain
-    );
+    if (canMatchSubdomains) {
+        whitelistChildMenuPatterns.set(
+            browser.menus.create({
+                id: MenuId.WhitelistWildcardSubdomain,
+                title: _(
+                    "contextAddToWhitelistAdvancedAdd",
+                    patternWildcardSubdomain
+                ),
+                parentId: MenuId.Whitelist
+            }),
+            patternWildcardSubdomain
+        );
+        whitelistChildMenuPatterns.set(
+            browser.menus.create({
+                id: MenuId.WhitelistWildcardProtocolAndSubdomain,
+                title: _(
+                    "contextAddToWhitelistAdvancedAdd",
+                    patternWildcardProtocolAndSubdomain
+                ),
+                parentId: MenuId.Whitelist
+            }),
+            patternWildcardProtocolAndSubdomain
+        );
+    }
 
     await browser.menus.refresh();
 }

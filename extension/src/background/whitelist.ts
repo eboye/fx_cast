@@ -208,9 +208,15 @@ async function registerSiteWhitelist() {
     siteWhitelistEnabled = opts.siteWhitelistEnabled;
 
     // Parse match patterns once
-    matchPatterns = siteWhitelist.map(
-        item => new RemoteMatchPattern(item.pattern)
-    );
+    // Skip invalid patterns rather than failing whitelist registration.
+    matchPatterns = [];
+    for (const item of siteWhitelist) {
+        try {
+            matchPatterns.push(new RemoteMatchPattern(item.pattern));
+        } catch {
+            logger.error(`Invalid whitelist match pattern: ${item.pattern}`);
+        }
+    }
 
     browser.webRequest.onBeforeRequest.addListener(
         onBeforeCastSDKRequest,
@@ -219,7 +225,7 @@ async function registerSiteWhitelist() {
     );
 
     // Skip whitelist request listeners if disabled or empty
-    if (!siteWhitelistEnabled || !siteWhitelist.length) {
+    if (!siteWhitelistEnabled || !matchPatterns.length) {
         return;
     }
 
@@ -246,11 +252,13 @@ async function registerSiteWhitelist() {
         await browser.scripting.unregisterContentScripts({
             ids: ["whitelist-content"]
         });
-    } catch {}
+    } catch {
+        // Not registered yet
+    }
     await browser.scripting.registerContentScripts([
         {
             id: "whitelist-content",
-            matches: siteWhitelist.map(item => item.pattern),
+            matches: matchPatterns.map(pattern => pattern.pattern),
             js: ["cast/contentInitial.js"],
             runAt: "document_start",
             allFrames: true
@@ -270,5 +278,7 @@ async function unregisterSiteWhitelist() {
         await browser.scripting.unregisterContentScripts({
             ids: ["whitelist-content"]
         });
-    } catch {}
+    } catch {
+        // Not registered yet
+    }
 }

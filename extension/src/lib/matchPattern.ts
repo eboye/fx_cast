@@ -1,7 +1,21 @@
 const WILDCARD_SCHEMES = ["http", "https", "ws", "wss"];
 
 export const REMOTE_MATCH_PATTERN_REGEX =
-    /^(?:(?:(\*|https?|wss?|ftp):\/\/(\*|(?:\*\.(?:[^\/\*:]\.?)+(?:[^\.])|[^\/\*:]*))?)(\/.*)|<all_urls>)$/;
+    /^(?:(?:(\*|https?|wss?|ftp):\/\/(\*|(?:\*\.(?:[^\/\*:]\.?)+(?:[^\.])|\[[0-9a-fA-F:.]+\]|[^\/\*:]*))?)(\/.*)|<all_urls>)$/;
+
+const IPV4_ADDRESS_REGEX = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+
+/**
+ * Whether a URL hostname (as returned by `URL#hostname`) is an IP
+ * address literal rather than a domain name. IPv6 hostnames are
+ * bracketed (e.g. `[::1]`).
+ */
+export function isIpAddressHost(hostname: string) {
+    return (
+        IPV4_ADDRESS_REGEX.test(hostname) ||
+        (hostname.startsWith("[") && hostname.endsWith("]"))
+    );
+}
 
 /**
  * Partial implementation of WebExtension match patterns. Only handles
@@ -43,6 +57,13 @@ export class RemoteMatchPattern {
         if (this.partHost.startsWith("*.")) {
             this.domain = this.partHost.slice(2);
             this.matchSubdomains = true;
+        } else if (this.partHost.startsWith("[")) {
+            // Normalize IPv6 literals to match `URL#hostname` output
+            try {
+                this.domain = new URL(`http://${this.partHost}/`).hostname;
+            } catch {
+                throw new Error("Invalid match pattern");
+            }
         } else if (this.partHost !== "*") {
             this.domain = this.partHost;
         }

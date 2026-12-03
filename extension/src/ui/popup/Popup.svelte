@@ -242,7 +242,12 @@
         // Check if target page URL is whitelisted.
         if (pageInfo && opts?.siteWhitelist) {
             for (const item of opts.siteWhitelist) {
-                const pattern = new RemoteMatchPattern(item.pattern);
+                let pattern: RemoteMatchPattern;
+                try {
+                    pattern = new RemoteMatchPattern(item.pattern);
+                } catch {
+                    continue;
+                }
                 if (pattern.matches(pageInfo.url)) {
                     isPageWhitelisted = true;
                     break;
