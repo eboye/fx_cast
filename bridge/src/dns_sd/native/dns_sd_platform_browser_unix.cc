@@ -15,6 +15,7 @@
 
 #include <atomic>
 #include <cstring>
+#include <map>
 #include <set>
 #include <thread>
 
@@ -30,6 +31,14 @@ struct DnsSdPlatformBrowser::Impl {
 
     std::mutex pending_resolves_mutex;
     std::set<ResolveContext*> pending_resolves;
+
+    /**
+     * Interfaces each service is currently visible on. Browse results arrive
+     * once per interface/protocol, so a service is only resolved when first
+     * seen and only reported down once it is gone from every interface.
+     * Only accessed from browse_callback on the event loop thread.
+     */
+    std::map<std::string, std::multiset<uint32_t>> service_interfaces;
 
     Impl(const std::string& service_type, DnsSdPlatformBrowserDelegate& delegate)
         : service_type(service_type)
@@ -123,6 +132,7 @@ void DnsSdPlatformBrowser::Impl::stop()
         }
         pending_resolves.clear();
     }
+    service_interfaces.clear();
 
     DNSServiceRefDeallocate(browse_ref);
 }
@@ -199,6 +209,13 @@ void DNSSD_API DnsSdPlatformBrowser::Impl::browse_callback(DNSServiceRef, DNSSer
 
     if (flags & kDNSServiceFlagsAdd) {
         DEBUG_LOG("browse found: %s (ifindex=%u)", service_name, interface_index);
+
+        auto& interfaces = impl->service_interfaces[service_name];
+        interfaces.insert(interface_index);
+        // Already seen on another interface/protocol
+        if (interfaces.size() > 1)
+            return;
+
         // New service found, resolve it
         auto* ctx = new ResolveContext();
         ctx->impl = impl;
@@ -213,8 +230,21 @@ void DNSSD_API DnsSdPlatformBrowser::Impl::browse_callback(DNSServiceRef, DNSSer
         std::scoped_lock lock(impl->pending_resolves_mutex);
         impl->pending_resolves.insert(ctx);
     } else {
+        DEBUG_LOG("service removed: %s (ifindex=%u)", service_name, interface_index);
+
+        auto it = impl->service_interfaces.find(service_name);
+        if (it != impl->service_interfaces.end()) {
+            auto& interfaces = it->second;
+            auto iface_it = interfaces.find(interface_index);
+            if (iface_it != interfaces.end())
+                interfaces.erase(iface_it);
+            // Still visible on another interface/protocol
+            if (!interfaces.empty())
+                return;
+            impl->service_interfaces.erase(it);
+        }
+
         // Service disappeared
-        DEBUG_LOG("service removed: %s", service_name);
         impl->delegate.on_service_down(service_name);
     }
 }

@@ -33,6 +33,12 @@ export default class CastDeviceBrowser extends EventEmitter<{
 }> {
     browser = new DnsSdBrowser("_googlecast._tcp");
 
+    /**
+     * Service instance name -> device ID. Devices are identified by the TXT
+     * record `id`, but removals only carry the service name.
+     */
+    private serviceDeviceIds = new Map<string, string>();
+
     constructor() {
         super();
         /**
@@ -56,18 +62,20 @@ export default class CastDeviceBrowser extends EventEmitter<{
                 port: service.port
             };
 
+            this.serviceDeviceIds.set(service.name, device.id);
             this.emit("deviceUp", device);
         });
 
         /**
          * When a service is lost, send a `main:deviceDown` message with the
-         * service name as the `deviceId`.
+         * ID of the device it belonged to.
          */
         this.browser.on("serviceDown", name => {
-            // Filter invalid results
-            if (!name) return;
+            const deviceId = this.serviceDeviceIds.get(name);
+            if (!deviceId) return;
 
-            this.emit("deviceDown", name);
+            this.serviceDeviceIds.delete(name);
+            this.emit("deviceDown", deviceId);
         });
     }
 

@@ -53,6 +53,8 @@ export function run(messaging: Messenger) {
                     });
 
                     if (shouldWatchStatus) {
+                        // Replace (rather than leak) any existing connection
+                        remotes.get(device.id)?.disconnect();
                         remotes.set(
                             device.id,
                             new Remote(device.host, {
