@@ -36,7 +36,9 @@ export default class Remote extends CastClient {
             .then(() => {
                 this.sendReceiverMessage({ type: "GET_STATUS" });
             })
-            .catch(() => {});
+            .catch(err => {
+                console.error(`Failed to connect to ${host}:`, err);
+            });
     }
 
     disconnect() {
@@ -91,7 +93,12 @@ export default class Remote extends CastClient {
                         requestId: 0
                     });
                 })
-                .catch(() => {});
+                .catch(err => {
+                    console.error(
+                        `Failed to connect to ${this.host} transport:`,
+                        err
+                    );
+                });
 
             this.options?.onApplicationFound?.();
         }

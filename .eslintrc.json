@@ -8,7 +8,12 @@
         "no-prototype-builtins": "off",
         "no-async-promise-executor": "off",
         "semi": ["error", "always"],
-        "no-multiple-empty-lines": ["error", { "max": 2 }],
+        "no-multiple-empty-lines": [
+            "error",
+            {
+                "max": 2
+            }
+        ],
         "no-console": [
             "error",
             {
@@ -27,16 +32,6 @@
             }
         },
         {
-            "files": ["extension/**/*.svelte"],
-            "parser": "svelte-eslint-parser",
-            "parserOptions": {
-                "parser": "@typescript-eslint/parser"
-            },
-            "rules": {
-                "no-undef": "off"
-            }
-        },
-        {
             "files": ["**/*.ts", "extension/**/*.svelte"],
             "extends": "plugin:@typescript-eslint/recommended",
             "rules": {
@@ -45,13 +40,34 @@
                 "@typescript-eslint/explicit-module-boundary-types": "off",
                 "@typescript-eslint/no-unused-vars": [
                     "error",
-                    { "argsIgnorePattern": "^_" }
+                    {
+                        "argsIgnorePattern": "^_"
+                    }
                 ],
                 "@typescript-eslint/ban-ts-comment": "off",
                 "@typescript-eslint/no-this-alias": [
                     "error",
                     {
                         "allowedNames": ["this_"]
+                    }
+                ]
+            }
+        },
+        {
+            "files": ["extension/**/*.svelte"],
+            "parser": "svelte-eslint-parser",
+            "parserOptions": {
+                "parser": "@typescript-eslint/parser"
+            },
+            "rules": {
+                "no-undef": "off",
+                "no-inner-declarations": "off",
+                "no-self-assign": "off",
+                "@typescript-eslint/no-unused-vars": [
+                    "error",
+                    {
+                        "argsIgnorePattern": "^_",
+                        "varsIgnorePattern": "^\\$\\$"
                     }
                 ]
             }

@@ -75,7 +75,9 @@ export default class CastClient {
                 } else {
                     try {
                         this.client.close();
-                    } catch {}
+                    } catch {
+                        // Socket may already be destroyed
+                    }
                 }
             });
 

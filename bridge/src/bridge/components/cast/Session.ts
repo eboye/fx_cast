@@ -181,7 +181,12 @@ export default class Session extends CastClient {
                     appId: this.appId
                 });
             })
-            .catch(() => {});
+            .catch(err => {
+                console.error(
+                    `Failed to connect to ${receiverDevice.host}:`,
+                    err
+                );
+            });
 
         // Handle client connection closed
         this.client.on("close", () => {
