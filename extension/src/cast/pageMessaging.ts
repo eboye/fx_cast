@@ -87,6 +87,12 @@ export class PageScriptMessenger extends Messenger {
  */
 export class ExtensionScriptMessenger extends Messenger {
     private port?: TypedMessagePort<Message>;
+    /**
+     * Messages sent before the page script connected. The background
+     * can answer before the redirected SDK script has run, so these
+     * are held and flushed on connect instead of being dropped.
+     */
+    private pendingMessages: Message[] = [];
 
     constructor() {
         super();
@@ -100,16 +106,26 @@ export class ExtensionScriptMessenger extends Messenger {
         window.removeEventListener("message", this.onWindowMessage);
 
         this.port = ev.ports[0];
-        this.port.addEventListener("message", ev => this.onMessage(ev));
+        this.port.addEventListener("message", this.onMessage);
         this.port.start();
+
+        for (const message of this.pendingMessages) {
+            this.port.postMessage(message);
+        }
+        this.pendingMessages = [];
     };
 
     sendMessage(message: Message) {
-        this.port?.postMessage(simplify(message));
+        if (this.port) {
+            this.port.postMessage(simplify(message));
+        } else {
+            this.pendingMessages.push(simplify(message));
+        }
     }
 
     close() {
         super.close();
+        this.pendingMessages = [];
 
         window.removeEventListener("message", this.onWindowMessage);
         this.port?.removeEventListener("message", this.onMessage);
