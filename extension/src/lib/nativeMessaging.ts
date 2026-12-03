@@ -106,7 +106,7 @@ export function connectNative(application: string): Port {
     port.onDisconnect.addListener(async () => {
         const bridgeBackupEnabled = await options.get("bridgeBackupEnabled");
         if (!bridgeBackupEnabled) {
-            portObject.error = { message: "" };
+            portObject.error = new Error("");
             for (const listener of disconnectListeners) {
                 listener(portObject);
             }
@@ -141,7 +141,7 @@ export function connectNative(application: string): Port {
             backupSocket.addEventListener("close", ev => {
                 // If not a normal closure, set error message
                 if (ev.code !== 1000) {
-                    portObject.error = { message: ev.reason };
+                    portObject.error = new Error(ev.reason);
                 }
 
                 for (const listener of disconnectListeners) {
@@ -151,7 +151,8 @@ export function connectNative(application: string): Port {
         }
     });
 
-    port.onMessage.addListener((message: Message) => {
+    port.onMessage.addListener(response => {
+        const message = response as Message;
         if (!isNativeHostReady) {
             isNativeHostReady = true;
             backupMessageQueue = [];
