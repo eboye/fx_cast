@@ -322,15 +322,14 @@ const activeSessions = new Map<string, CastSession>();
 /** Keeps track of cast API instances and provides bridge messaging. */
 const castManager = new (class {
     async init() {
-        // Handle incoming instance connections
-        messaging.onConnect.addListener(async port => {
-            if (port.name === "cast") {
-                this.createInstance(port);
-            } else if (port.name === "trusted-cast") {
-                // Create trusted instance
-                this.createInstance(port, undefined, true);
-            }
-        });
+        /**
+         * Keep the bridge running while a page has the cast SDK loaded
+         * (for receiver availability), a session is active (sessions
+         * belong to instances) or the receiver selector is open.
+         */
+        deviceManager.setNeededCheck(
+            () => activeInstances.size > 0 || !!receiverSelector?.isOpen
+        );
 
         // Pass receiver availability updates to cast API
         const updateReceiverAvailability = () => {
@@ -400,6 +399,19 @@ const castManager = new (class {
     }
 
     /**
+     * Handles incoming instance connections. Registered by the background
+     * script at startup (see background.ts).
+     */
+    onConnect(port: Port) {
+        if (port.name === "cast") {
+            this.createInstance(port);
+        } else if (port.name === "trusted-cast") {
+            // Create trusted instance
+            this.createInstance(port, undefined, true);
+        }
+    }
+
+    /**
      * Creates a cast instance with a given port and connects messaging
      * correctly depending on the type of port.
      */
@@ -414,9 +426,15 @@ const castManager = new (class {
 
         activeInstances.add(instance);
 
+        // Start the bridge on demand (reuses its info, no extra process)
+        await deviceManager.init();
+
         instance.contentPort.postMessage({
             subject: "cast:instanceCreated",
-            data: { isAvailable: (await bridge.getInfo()).isVersionCompatible }
+            data: {
+                isAvailable:
+                    deviceManager.getBridgeInfo()?.isVersionCompatible ?? false
+            }
         });
 
         return instance;

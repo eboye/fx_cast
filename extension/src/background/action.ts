@@ -48,13 +48,17 @@ export function initAction() {
     logger.info("init (action)");
 
     updateActionState(ActionState.Default);
+}
 
-    browser.action.onClicked.addListener(async tab => {
-        if (tab.id === undefined) {
-            logger.error("Tab ID not found in browser action handler.");
-            return;
-        }
+/**
+ * Handles action (toolbar button) clicks. Registered by the background
+ * script at startup (see background.ts).
+ */
+export function onActionClicked(tab: browser.tabs.Tab) {
+    if (tab.id === undefined) {
+        logger.error("Tab ID not found in browser action handler.");
+        return;
+    }
 
-        castManager.triggerCast(tab.id);
-    });
+    castManager.triggerCast(tab.id);
 }

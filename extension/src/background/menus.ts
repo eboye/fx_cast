@@ -125,9 +125,6 @@ export async function initMenus() {
         title: _("popupStopButtonTitle")
     });
 
-    browser.menus.onShown.addListener(onMenuShown);
-    browser.menus.onClicked.addListener(onMenuClicked);
-
     options.addEventListener("changed", async ev => {
         const alteredOpts = ev.detail;
         const newOpts = await options.getAll();
@@ -148,7 +145,7 @@ export async function initMenus() {
 }
 
 /** Handle updating menus when shown. */
-async function onMenuShown(info: browser.menus._OnShownInfo) {
+export async function onMenuShown(info: browser.menus._OnShownInfo) {
     // Only rebuild menus if whitelist menu present
     if (info.menuIds.includes(MenuId.Whitelist)) {
         updateWhitelistMenu(info.pageUrl);
@@ -157,7 +154,7 @@ async function onMenuShown(info: browser.menus._OnShownInfo) {
 }
 
 /** Handle menu click events */
-async function onMenuClicked(
+export async function onMenuClicked(
     info: browser.menus.OnClickData,
     tab?: browser.tabs.Tab
 ) {

@@ -9,12 +9,60 @@ import messaging from "../messaging";
 import castManager from "./castManager";
 import deviceManager from "./deviceManager";
 
-import { initAction } from "./action";
-import { initMenus } from "./menus";
-import { initWhitelist } from "./whitelist";
+import { initAction, onActionClicked } from "./action";
+import { initMenus, onMenuClicked, onMenuShown } from "./menus";
+import { initWhitelist, registerWhitelistRequestListeners } from "./whitelist";
 import { cacheUaInfo } from "../lib/userAgents";
 
 const _ = browser.i18n.getMessage;
+
+/** Resolves once `init` has finished and events can be handled. */
+let markReady: () => void;
+const ready = new Promise<void>(resolve => (markReady = resolve));
+
+/**
+ * This is a non-persistent (event page) background script: Firefox
+ * suspends it when idle (now that the bridge isn't kept running) and only
+ * wakes it for listeners registered synchronously at startup. Register
+ * every event that must wake it here, deferring handling until ready.
+ */
+messaging.onConnect.addListener(async port => {
+    let isDisconnected = false;
+    const onDisconnect = () => (isDisconnected = true);
+    port.onDisconnect.addListener(onDisconnect);
+
+    await ready;
+
+    port.onDisconnect.removeListener(onDisconnect);
+    if (!isDisconnected) castManager.onConnect(port);
+});
+messaging.onMessage.addListener(async message => {
+    switch (message.subject) {
+        case "main:refreshDeviceManager":
+            await ready;
+            deviceManager.refresh();
+            break;
+    }
+});
+browser.action.onClicked.addListener(async tab => {
+    await ready;
+    onActionClicked(tab);
+});
+browser.menus.onShown.addListener(async info => {
+    await ready;
+    onMenuShown(info);
+});
+browser.menus.onClicked.addListener(async (info, tab) => {
+    await ready;
+    onMenuClicked(info, tab);
+});
+registerWhitelistRequestListeners(ready);
+
+// Check bridge compatibility once per browser session, not on every wake
+browser.runtime.onStartup.addListener(async () => {
+    await ready;
+    notifyBridgeCompat();
+});
 
 /**
  * On install, set the default options before initializing the
@@ -38,6 +86,9 @@ browser.runtime.onInstalled.addListener(async details => {
             break;
         }
     }
+
+    await ready;
+    notifyBridgeCompat();
 });
 
 /**
@@ -125,22 +176,17 @@ async function init() {
     logger.info("init");
     isInitialized = true;
 
-    await notifyBridgeCompat();
+    try {
+        // The bridge itself is started on demand (see deviceManager)
+        await castManager.init();
 
-    await deviceManager.init();
-    await castManager.init();
-
-    await initAction();
-    await initMenus();
-    await initWhitelist();
-
-    messaging.onMessage.addListener(message => {
-        switch (message.subject) {
-            case "main:refreshDeviceManager":
-                deviceManager.refresh();
-                break;
-        }
-    });
+        initAction();
+        await initMenus();
+        await initWhitelist();
+    } finally {
+        // Don't leave queued events waiting forever if a step failed
+        markReady();
+    }
 }
 
 cacheUaInfo();

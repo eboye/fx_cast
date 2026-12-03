@@ -26,6 +26,8 @@ export interface WhitelistItemData {
 }
 
 let matchPatterns: RemoteMatchPattern[] = [];
+/** Enabled items that also have the user agent override enabled. */
+let userAgentMatchPatterns: RemoteMatchPattern[] = [];
 
 let platform: string;
 let chromeUserAgent: string | undefined;
@@ -69,10 +71,49 @@ export async function initWhitelist() {
             ev.detail.includes("siteWhitelist") ||
             ev.detail.includes("siteWhitelistEnabled")
         ) {
-            unregisterSiteWhitelist();
             registerSiteWhitelist();
         }
     });
+}
+
+/**
+ * Registers the whitelist's request listeners. Must be called
+ * synchronously at background script startup: Firefox only wakes a
+ * suspended (event page) background script for listeners registered
+ * then. Handling of tab requests waits for `ready` (whitelist state
+ * loaded). Non-tab requests (`tabId` -1) are never modified and must not
+ * wait: they include the background script's own fetches during init.
+ */
+export function registerWhitelistRequestListeners(ready: Promise<void>) {
+    browser.webRequest.onBeforeRequest.addListener(
+        async details => {
+            if (details.tabId === -1) return {};
+            await ready;
+            return onBeforeCastSDKRequest(details);
+        },
+        { urls: CAST_SDK_SCRIPT_URL_PATTERNS },
+        ["blocking"]
+    );
+
+    browser.webRequest.onBeforeSendHeaders.addListener(
+        async details => {
+            if (details.tabId === -1) return {};
+            await ready;
+            return onBeforeSendHeaders(details) ?? {};
+        },
+        { urls: ["<all_urls>"] },
+        ["blocking", "requestHeaders"]
+    );
+}
+
+/** Overrides the User-Agent header for whitelisted sites and their frames. */
+function onBeforeSendHeaders(details: OnBeforeSendHeadersDetails) {
+    if (!siteWhitelistEnabled || !matchPatterns.length) return;
+
+    if (userAgentMatchPatterns.some(pattern => pattern.matches(details.url))) {
+        return onWhitelistedBeforeSendHeaders(details);
+    }
+    return onWhitelistedChildBeforeSendHeaders(details);
 }
 
 /**
@@ -210,51 +251,28 @@ async function registerSiteWhitelist() {
     // Parse match patterns once
     // Skip invalid patterns rather than failing whitelist registration.
     matchPatterns = [];
+    userAgentMatchPatterns = [];
     for (const item of siteWhitelist) {
+        let pattern: RemoteMatchPattern;
         try {
-            matchPatterns.push(new RemoteMatchPattern(item.pattern));
+            pattern = new RemoteMatchPattern(item.pattern);
         } catch {
             logger.error(`Invalid whitelist match pattern: ${item.pattern}`);
+            continue;
+        }
+        matchPatterns.push(pattern);
+        if (item.isEnabled && !item.isUserAgentDisabled) {
+            userAgentMatchPatterns.push(pattern);
         }
     }
 
-    browser.webRequest.onBeforeRequest.addListener(
-        onBeforeCastSDKRequest,
-        { urls: CAST_SDK_SCRIPT_URL_PATTERNS },
-        ["blocking"]
-    );
+    await unregisterSiteWhitelist();
 
-    // Skip whitelist request listeners if disabled or empty
+    // Request listeners check this state; content script only if enabled
     if (!siteWhitelistEnabled || !matchPatterns.length) {
         return;
     }
 
-    browser.webRequest.onBeforeSendHeaders.addListener(
-        onWhitelistedBeforeSendHeaders,
-        {
-            // Filter for items with UA enabled
-            urls: siteWhitelist.flatMap(item =>
-                item.isEnabled && !item.isUserAgentDisabled
-                    ? [item.pattern]
-                    : []
-            )
-        },
-        ["blocking", "requestHeaders"]
-    );
-
-    browser.webRequest.onBeforeSendHeaders.addListener(
-        onWhitelistedChildBeforeSendHeaders,
-        { urls: ["<all_urls>"] },
-        ["blocking", "requestHeaders"]
-    );
-
-    try {
-        await browser.scripting.unregisterContentScripts({
-            ids: ["whitelist-content"]
-        });
-    } catch {
-        // Not registered yet
-    }
     await browser.scripting.registerContentScripts([
         {
             id: "whitelist-content",
@@ -267,13 +285,6 @@ async function registerSiteWhitelist() {
 }
 
 async function unregisterSiteWhitelist() {
-    browser.webRequest.onBeforeSendHeaders.removeListener(
-        onWhitelistedBeforeSendHeaders
-    );
-    browser.webRequest.onBeforeSendHeaders.removeListener(
-        onWhitelistedChildBeforeSendHeaders
-    );
-    browser.webRequest.onBeforeRequest.removeListener(onBeforeCastSDKRequest);
     try {
         await browser.scripting.unregisterContentScripts({
             ids: ["whitelist-content"]

@@ -23,6 +23,10 @@ interface EventMap {
     applicationClosed: { deviceId: string; appId: string; sessionId: string };
 }
 
+/** How long the bridge may go unneeded before it is disconnected. */
+const IDLE_DISCONNECT_MS = 60_000;
+const IDLE_CHECK_INTERVAL_MS = 15_000;
+
 export default new (class extends TypedEventTarget<EventMap> {
     /**
      * Map of receiver device IDs to devices. Updated as receiverDevice
@@ -32,10 +36,34 @@ export default new (class extends TypedEventTarget<EventMap> {
 
     private bridgePort?: Port;
     private bridgeInfo?: BridgeInfo;
+    private pendingConnect?: Promise<void>;
+
+    /**
+     * The bridge (and its device discovery/status connections) only runs
+     * while something needs it. `isNeeded` is polled while connected; once
+     * it has returned false for `IDLE_DISCONNECT_MS`, the bridge is
+     * disconnected (which ends the bridge process).
+     */
+    private isNeeded: () => boolean = () => false;
+    private idleSince?: number;
+    private idleCheckIntervalId?: number;
+
+    /** Sets the check for whether the bridge connection is still needed. */
+    setNeededCheck(isNeeded: () => boolean) {
+        this.isNeeded = isNeeded;
+    }
+
+    /** Ensures a bridge connection, connecting on demand. */
     async init() {
-        if (!this.bridgePort) {
-            await this.refresh();
+        this.idleSince = undefined;
+        if (this.bridgePort) return;
+
+        if (!this.pendingConnect) {
+            this.pendingConnect = this.refresh().finally(() => {
+                this.pendingConnect = undefined;
+            });
         }
+        await this.pendingConnect;
     }
 
     /**
@@ -43,7 +71,7 @@ export default new (class extends TypedEventTarget<EventMap> {
      * dispatching events.
      */
     async refresh() {
-        this.bridgePort?.disconnect();
+        this.disconnect();
 
         try {
             this.bridgeInfo = await bridge.getInfo();
@@ -62,6 +90,57 @@ export default new (class extends TypedEventTarget<EventMap> {
                     shouldWatchStatus: true
                 }
             });
+
+            this.idleSince = undefined;
+            this.idleCheckIntervalId = window.setInterval(
+                this.checkIdle,
+                IDLE_CHECK_INTERVAL_MS
+            );
+        }
+    }
+
+    /** Disconnects the bridge if nothing has needed it for a while. */
+    private checkIdle = () => {
+        if (this.isNeeded()) {
+            this.idleSince = undefined;
+            return;
+        }
+
+        this.idleSince ??= Date.now();
+        if (Date.now() - this.idleSince >= IDLE_DISCONNECT_MS) {
+            logger.info("Bridge idle, disconnecting.");
+            this.disconnect();
+        }
+    };
+
+    /** Intentionally closes the bridge connection, if any. */
+    private disconnect() {
+        if (this.bridgePort) {
+            // Detach first so this isn't treated as an unexpected disconnect
+            this.bridgePort.onMessage.removeListener(this.onBridgeMessage);
+            this.bridgePort.onDisconnect.removeListener(
+                this.onBridgeDisconnect
+            );
+            this.bridgePort.disconnect();
+        }
+        this.clearConnectionState();
+    }
+
+    /** Resets connection state and notifies listeners of lost devices. */
+    private clearConnectionState() {
+        window.clearInterval(this.idleCheckIntervalId);
+        this.idleCheckIntervalId = undefined;
+        this.idleSince = undefined;
+
+        delete this.bridgePort;
+        delete this.bridgeInfo;
+
+        const deviceIds = [...this.receiverDevices.keys()];
+        this.receiverDevices.clear();
+        for (const deviceId of deviceIds) {
+            this.dispatchEvent(
+                new CustomEvent("deviceDown", { detail: { deviceId } })
+            );
         }
     }
 
@@ -241,28 +320,17 @@ export default new (class extends TypedEventTarget<EventMap> {
         }
     };
 
+    /** Handles the bridge going away unexpectedly (e.g. a crash). */
     private onBridgeDisconnect = () => {
-        const deviceIds = [...this.receiverDevices.keys()];
-
-        delete this.bridgeInfo;
-        this.receiverDevices.clear();
-
-        // Notify listeners of device availablility
-        for (const deviceId of deviceIds) {
-            const event = new CustomEvent("deviceDown", {
-                detail: { deviceId }
-            });
-
-            this.dispatchEvent(event);
-        }
+        this.clearConnectionState();
 
         /**
-         * Reconnect 10 seconds after disconnect if not already
-         * reconnected (like immediately after a refresh).
+         * Reconnect 10 seconds after disconnect if still needed and not
+         * already reconnected (like immediately after a refresh).
          */
         window.setTimeout(() => {
-            if (!this.bridgeInfo) {
-                this.refresh();
+            if (!this.bridgePort && this.isNeeded()) {
+                this.init();
             }
         }, 10000);
     };
