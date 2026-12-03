@@ -1,11 +1,10 @@
 /**
  * Provides a typed interface to runtime.Port objects.
  */
-export interface TypedPort<T>
-    extends Omit<
-        browser.runtime.Port,
-        "onDisconnect" | "onMessage" | "postMessage"
-    > {
+export interface TypedPort<T> extends Omit<
+    browser.runtime.Port,
+    "onDisconnect" | "onMessage" | "postMessage"
+> {
     onDisconnect: {
         addListener(cb: (port: TypedPort<T>) => void): void | Promise<void>;
         removeListener(cb: (port: TypedPort<T>) => void): void | Promise<void>;

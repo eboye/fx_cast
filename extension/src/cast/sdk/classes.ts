@@ -22,7 +22,10 @@ export class ApiConfig {
 }
 
 export class CredentialsData {
-    constructor(public credentials: string, public credentialsData: string) {}
+    constructor(
+        public credentials: string,
+        public credentialsData: string
+    ) {}
 }
 
 export class DialRequest {
@@ -63,7 +66,10 @@ export class Receiver {
 export class ReceiverDisplayStatus {
     showStop: Nullable<boolean> = null;
 
-    constructor(public statusText: string, public appImages: Image[]) {}
+    constructor(
+        public statusText: string,
+        public appImages: Image[]
+    ) {}
 }
 
 export class SenderApplication {

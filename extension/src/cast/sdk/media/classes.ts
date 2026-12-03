@@ -132,7 +132,10 @@ export class MediaInfo {
     userActionStates?: UserActionState[];
     vmapAdsRequest?: VastAdsRequest;
 
-    constructor(public contentId: string, public contentType: string) {}
+    constructor(
+        public contentId: string,
+        public contentType: string
+    ) {}
 }
 
 export abstract class MediaMetadata<T extends MetadataType> {
@@ -363,7 +366,10 @@ export class Track {
     trackContentId: Nullable<string> = null;
     trackContentType: Nullable<string> = null;
 
-    constructor(public trackId: number, public type: TrackType) {}
+    constructor(
+        public trackId: number,
+        public type: TrackType
+    ) {}
 }
 
 export class UserActionState {

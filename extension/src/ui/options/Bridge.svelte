@@ -283,10 +283,10 @@
                             {bridgeInfo.isVersionCompatible
                                 ? _("optionsBridgeNoAction")
                                 : bridgeInfo.isVersionOlder
-                                ? _("optionsBridgeOlderAction")
-                                : bridgeInfo.isVersionNewer
-                                ? _("optionsBridgeNewerAction")
-                                : _("optionsBridgeNoAction")}
+                                  ? _("optionsBridgeOlderAction")
+                                  : bridgeInfo.isVersionNewer
+                                    ? _("optionsBridgeNewerAction")
+                                    : _("optionsBridgeNoAction")}
                         </td>
                     </tr>
                 </table>
@@ -325,7 +325,6 @@
                 {backupMessageEnd}
             </svelte:fragment>
         </Option>
-
 
         {#if opts.showAdvancedOptions}
             <fieldset

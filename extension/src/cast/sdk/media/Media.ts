@@ -99,7 +99,10 @@ export default class Media {
     preloadedItemId: Nullable<number> = null;
     queueData?: QueueData;
 
-    constructor(public sessionId: string, public mediaSessionId: number) {}
+    constructor(
+        public sessionId: string,
+        public mediaSessionId: number
+    ) {}
 
     addUpdateListener(listener: UpdateListener) {
         this.#updateListeners?.add(listener);

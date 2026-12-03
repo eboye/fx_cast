@@ -88,9 +88,8 @@ async function notifyBridgeCompat() {
  * expired.
  */
 async function cacheBaseConfig() {
-    const { baseConfigUpdated } = await baseConfigStorage.get(
-        "baseConfigUpdated"
-    );
+    const { baseConfigUpdated } =
+        await baseConfigStorage.get("baseConfigUpdated");
 
     // If never updated or updated more than 48 hours ago
     if (

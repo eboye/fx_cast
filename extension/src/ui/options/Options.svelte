@@ -3,7 +3,7 @@
 
     import Bridge from "./Bridge.svelte";
     import Whitelist from "./Whitelist.svelte";
-    void Bridge, Whitelist;
+    (void Bridge, Whitelist);
 
     import logger from "../../lib/logger";
 
@@ -180,7 +180,9 @@
                                 )}
                                 class="scaling-resolution"
                                 type="checkbox"
-                                bind:checked={opts.mirroringStreamUseMaxResolution}
+                                bind:checked={
+                                    opts.mirroringStreamUseMaxResolution
+                                }
                                 inline
                             >
                                 <svelte:fragment slot="label">
@@ -190,8 +192,10 @@
                                         placeholder={_(
                                             "optionsMirroringStreamMaxResolutionWidthPlaceholder"
                                         )}
-                                        bind:value={opts
-                                            .mirroringStreamMaxResolution.width}
+                                        bind:value={
+                                            opts.mirroringStreamMaxResolution
+                                                .width
+                                        }
                                     />
                                     ×
                                     <input
@@ -200,9 +204,10 @@
                                         placeholder={_(
                                             "optionsMirroringStreamMaxResolutionHeightPlaceholder"
                                         )}
-                                        bind:value={opts
-                                            .mirroringStreamMaxResolution
-                                            .height}
+                                        bind:value={
+                                            opts.mirroringStreamMaxResolution
+                                                .height
+                                        }
                                     />
                                 </svelte:fragment>
                             </Option>

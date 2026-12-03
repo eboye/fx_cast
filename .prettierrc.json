@@ -2,5 +2,7 @@
     "arrowParens": "avoid",
     "tabWidth": 4,
     "trailingComma": "none",
-    "quoteProps": "consistent"
+    "quoteProps": "consistent",
+    "endOfLine": "auto",
+    "plugins": ["prettier-plugin-svelte"]
 }

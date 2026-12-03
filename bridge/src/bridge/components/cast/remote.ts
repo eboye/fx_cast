@@ -24,7 +24,10 @@ interface CastRemoteOptions {
 export default class Remote extends CastClient {
     private transportClient?: RemoteTransport;
 
-    constructor(private host: string, private options?: CastRemoteOptions) {
+    constructor(
+        private host: string,
+        private options?: CastRemoteOptions
+    ) {
         super();
         super
             .connect(host, {
