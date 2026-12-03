@@ -8,6 +8,7 @@ export const NS_RECEIVER = "urn:x-cast:com.google.cast.receiver";
 
 const DEFAULT_PORT = 8009;
 const HEARTBEAT_INTERVAL_MS = 5000;
+const CONNECT_TIMEOUT_MS = 10000;
 
 interface CastClientConnectOptions {
     port?: number;
@@ -87,6 +88,26 @@ export default class CastClient {
                 }
             });
 
+            /**
+             * castv2 has no connect timeout, so an unresponsive device
+             * (e.g. in standby) would otherwise leave the sender waiting
+             * until the OS gives up on the TCP connection.
+             */
+            const connectTimeoutId = setTimeout(() => {
+                if (connected) return;
+                reject(
+                    new Error(
+                        `Connection to ${host} timed out after ${CONNECT_TIMEOUT_MS}ms`
+                    )
+                );
+                try {
+                    this.client.close();
+                } catch {
+                    // Socket may already be destroyed
+                }
+            }, CONNECT_TIMEOUT_MS);
+            this.client.once("close", () => clearTimeout(connectTimeoutId));
+
             this.client.connect(
                 {
                     host,
@@ -98,6 +119,7 @@ export default class CastClient {
                 // On connection callback
                 () => {
                     connected = true;
+                    clearTimeout(connectTimeoutId);
                     this.connectionChannel = this.createChannel(NS_CONNECTION);
                     this.heartbeatChannel = this.createChannel(NS_HEARTBEAT);
 
@@ -126,7 +148,12 @@ export default class CastClient {
             clearInterval(this.heartbeatIntervalId);
         }
 
-        this.connectionChannel?.send({ type: "CLOSE" });
-        this.client.close();
+        // castv2 throws if the socket was already closed by the receiver
+        try {
+            this.connectionChannel?.send({ type: "CLOSE" });
+            this.client.close();
+        } catch {
+            // Already disconnected
+        }
     }
 }

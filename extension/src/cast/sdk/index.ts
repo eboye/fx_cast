@@ -155,6 +155,20 @@ export default class {
                 }
                 break;
 
+            // Bridge couldn't establish the requested session
+            case "main:castSessionLaunchFailed":
+                if (this.#sessionRequest) {
+                    this.#sessionRequest = undefined;
+
+                    this.#requestSessionErrorCallback?.(
+                        new CastError(
+                            ErrorCode.SESSION_ERROR,
+                            message.data.reason
+                        )
+                    );
+                }
+                break;
+
             /**
              * Once the bridge detects a session creation, session info
              * and data needed to create cast API objects is sent.

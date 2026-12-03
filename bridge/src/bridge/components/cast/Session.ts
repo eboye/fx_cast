@@ -114,12 +114,37 @@ export default class Session extends CastClient {
             }
 
             case "LAUNCH_ERROR": {
-                console.error(`err: LAUNCH_ERROR, ${message.reason}`);
-                this.client.close();
+                this.failLaunch(`LAUNCH_ERROR: ${message.reason}`);
                 break;
             }
         }
     };
+
+    private hasLaunchFailed = false;
+
+    /**
+     * Reports a failure to establish the session to the extension
+     * (once) and closes the connection. Without this, the sender is
+     * left waiting for a session that never arrives.
+     */
+    private failLaunch(reason: string) {
+        if (this.sessionId || this.hasLaunchFailed) return;
+        this.hasLaunchFailed = true;
+
+        console.error(
+            `Failed to launch ${this.appId} on ${this.receiverDevice.host}: ${reason}`
+        );
+        this.messaging.sendMessage({
+            subject: "main:castSessionLaunchFailed",
+            data: { reason }
+        });
+
+        try {
+            this.client.close();
+        } catch {
+            // Socket may already be destroyed
+        }
+    }
 
     sendMessage(namespace: string, message: unknown) {
         let channel = this.namespaceChannelMap.get(namespace);
@@ -182,9 +207,8 @@ export default class Session extends CastClient {
                 });
             })
             .catch(err => {
-                console.error(
-                    `Failed to connect to ${receiverDevice.host}:`,
-                    err
+                this.failLaunch(
+                    `Failed to connect: ${err?.message ?? String(err)}`
                 );
             });
 
@@ -195,6 +219,8 @@ export default class Session extends CastClient {
                     subject: "cast:sessionStopped",
                     data: { sessionId: this.sessionId }
                 });
+            } else {
+                this.failLaunch("Connection closed before session started");
             }
         });
     }

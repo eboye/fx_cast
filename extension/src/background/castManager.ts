@@ -29,6 +29,8 @@ import ReceiverSelector, {
 import deviceManager from "./deviceManager";
 import { ActionState, updateActionState } from "./action";
 
+const _ = browser.i18n.getMessage;
+
 type AnyPort = Port | TypedMessagePort<Message>;
 
 export interface ContentContext {
@@ -563,6 +565,53 @@ async function handleBridgeMessage(instance: CastInstance, message: Message) {
                 subject: "cast:sessionUpdated",
                 data: message.data
             });
+            break;
+
+        case "main:castSessionLaunchFailed": {
+            logger.error("Session launch failed:", message.data.reason);
+
+            // Selector may be stuck waiting for the connection
+            if (
+                receiverSelector?.isOpen &&
+                isSameContext(
+                    receiverSelector.pageInfo,
+                    instance.contentContext
+                )
+            ) {
+                receiverSelector.close();
+            }
+
+            const session = instance.session;
+            if (session) {
+                if (instance.bridgeMessageListener) {
+                    session.bridgePort.onMessage.removeListener(
+                        instance.bridgeMessageListener
+                    );
+                }
+                // Each session has its own bridge process
+                session.bridgePort.disconnect();
+                delete instance.session;
+
+                const device = deviceManager.getDeviceById(session.deviceId);
+                browser.notifications.create({
+                    type: "basic",
+                    title: _("extensionName"),
+                    message: _("notificationCastLaunchFailed", [
+                        device?.friendlyName ?? session.deviceId,
+                        message.data.reason
+                    ])
+                });
+            }
+
+            if (instance.contentContext?.tabId) {
+                updateActionState(
+                    ActionState.Default,
+                    instance.contentContext.tabId
+                );
+            }
+
+            break;
+        }
     }
 
     instance.contentPort.postMessage(message);

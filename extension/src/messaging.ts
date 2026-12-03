@@ -213,6 +213,11 @@ type BridgeMessageDefinitions = {
      */
     "main:castSessionCreated": CastSessionCreatedDetails;
     "main:castSessionUpdated": CastSessionUpdatedDetails;
+    /**
+     * Sent by the bridge when a requested session could not be
+     * established (connection failure, LAUNCH_ERROR, etc).
+     */
+    "main:castSessionLaunchFailed": { reason: string };
 
     /**
      * Sent to cast API instances whenever a session is stopped.

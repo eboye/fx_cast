@@ -638,5 +638,20 @@
     "mirroringPopupStopMirroring": {
         "message": "Stop Mirroring",
         "description": "Mirroring popup stop mirroring button label."
+    },
+
+    "notificationCastLaunchFailed": {
+        "message": "Couldn't start casting to $deviceName$ ($reason$)",
+        "description": "Notification shown when a cast session fails to start.",
+        "placeholders": {
+            "deviceName": {
+                "content": "$1",
+                "example": "Living Room TV"
+            },
+            "reason": {
+                "content": "$2",
+                "example": "LAUNCH_ERROR: NOT_FOUND"
+            }
+        }
     }
 }
