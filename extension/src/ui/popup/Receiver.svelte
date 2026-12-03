@@ -458,7 +458,9 @@
         >
             {_("popupStopButtonTitle")}
         </button>
-    {:else if isAnyMediaTypeAvailable}
+    {/if}
+    <!-- Like Chrome, casting to a busy receiver replaces its running app. -->
+    {#if isAnyMediaTypeAvailable}
         <button
             class="receiver__cast-button"
             disabled={isConnecting || isAnyConnecting || !isMediaTypeAvailable}
