@@ -485,7 +485,7 @@
             isExpanded = !isExpanded;
             isExpandedUserModified = true;
         }}
-    />
+    ></button>
 
     {#if isExpanded && mediaStatus}
         <div class="receiver__expanded">

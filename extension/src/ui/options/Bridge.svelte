@@ -217,7 +217,7 @@
     {#if isLoadingInfo}
         <div class="bridge__loading">
             {_("optionsBridgeLoading")}
-            <progress />
+            <progress></progress>
         </div>
     {:else}
         <div
@@ -250,45 +250,47 @@
                         }
                         updateBridgeStatus();
                     }}
-                />
+                ></button>
             </div>
 
             {#if bridgeInfo}
                 <table class="bridge__stats">
-                    <tr>
-                        <th>{_("optionsBridgeStatsName")}</th>
-                        <td>{bridgeInfo.name}</td>
-                    </tr>
-                    <tr>
-                        <th>{_("optionsBridgeStatsVersion")}</th>
-                        <td>{bridgeInfo.version}</td>
-                    </tr>
-                    <tr>
-                        <th>{_("optionsBridgeStatsExpectedVersion")}</th>
-                        <td>{bridgeInfo.expectedVersion}</td>
-                    </tr>
-                    <tr>
-                        <th>{_("optionsBridgeStatsCompatibility")}</th>
-                        <td>
-                            {bridgeInfo.isVersionCompatible
-                                ? bridgeInfo.isVersionExact
-                                    ? _("optionsBridgeCompatible")
-                                    : _("optionsBridgeLikelyCompatible")
-                                : _("optionsBridgeIncompatible")}
-                        </td>
-                    </tr>
-                    <tr>
-                        <th>{_("optionsBridgeStatsRecommendedAction")}</th>
-                        <td>
-                            {bridgeInfo.isVersionCompatible
-                                ? _("optionsBridgeNoAction")
-                                : bridgeInfo.isVersionOlder
-                                  ? _("optionsBridgeOlderAction")
-                                  : bridgeInfo.isVersionNewer
-                                    ? _("optionsBridgeNewerAction")
-                                    : _("optionsBridgeNoAction")}
-                        </td>
-                    </tr>
+                    <tbody>
+                        <tr>
+                            <th>{_("optionsBridgeStatsName")}</th>
+                            <td>{bridgeInfo.name}</td>
+                        </tr>
+                        <tr>
+                            <th>{_("optionsBridgeStatsVersion")}</th>
+                            <td>{bridgeInfo.version}</td>
+                        </tr>
+                        <tr>
+                            <th>{_("optionsBridgeStatsExpectedVersion")}</th>
+                            <td>{bridgeInfo.expectedVersion}</td>
+                        </tr>
+                        <tr>
+                            <th>{_("optionsBridgeStatsCompatibility")}</th>
+                            <td>
+                                {bridgeInfo.isVersionCompatible
+                                    ? bridgeInfo.isVersionExact
+                                        ? _("optionsBridgeCompatible")
+                                        : _("optionsBridgeLikelyCompatible")
+                                    : _("optionsBridgeIncompatible")}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th>{_("optionsBridgeStatsRecommendedAction")}</th>
+                            <td>
+                                {bridgeInfo.isVersionCompatible
+                                    ? _("optionsBridgeNoAction")
+                                    : bridgeInfo.isVersionOlder
+                                      ? _("optionsBridgeOlderAction")
+                                      : bridgeInfo.isVersionNewer
+                                        ? _("optionsBridgeNewerAction")
+                                        : _("optionsBridgeNoAction")}
+                            </td>
+                        </tr>
+                    </tbody>
                 </table>
             {/if}
         </div>

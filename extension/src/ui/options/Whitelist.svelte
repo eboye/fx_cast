@@ -197,7 +197,7 @@
                         title={_("optionsSiteWhitelistEditItem")}
                         disabled={isEditing && !isEditingValid}
                         on:click={() => beginEditing(i)}
-                    />
+                    ></button>
                 {/if}
 
                 <button
@@ -206,7 +206,7 @@
                     title={_("optionsSiteWhitelistRemoveItem")}
                     disabled={isEditing && !isEditingItem && !isEditingValid}
                     on:click={() => removeItem(i)}
-                />
+                ></button>
 
                 {#if !isEditingItem && opts.showAdvancedOptions}
                     <button
@@ -226,7 +226,7 @@
                             }
                             expandedItemIndices = expandedItemIndices;
                         }}
-                    />
+                    ></button>
 
                     {#if isItemExpanded}
                         <div class="whitelist__expanded">
@@ -282,6 +282,6 @@
             title={_("optionsSiteWhitelistAddItem")}
             on:click={addItem}
             type="button"
-        />
+        ></button>
     </div>
 </div>

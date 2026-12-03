@@ -257,7 +257,7 @@
                     class="media__previous-button ghost"
                     title={_("popupMediaSkipPrevious")}
                     on:click={() => dispatch("previous")}
-                />
+                ></button>
             {/if}
             {#if status.supportedMediaCommands & _MediaCommand.SEEK}
                 <button
@@ -266,7 +266,7 @@
                     disabled={status.playerState === PlayerState.IDLE}
                     on:click={() =>
                         dispatch("seek", { position: currentTime - 5 })}
-                />
+                ></button>
             {/if}
 
             {#if status.supportedMediaCommands & _MediaCommand.PAUSE}
@@ -282,7 +282,7 @@
                         ? _("popupMediaPause")
                         : _("popupMediaPlay")}
                     on:click={() => dispatch("togglePlayback")}
-                />
+                ></button>
             {/if}
 
             {#if status.supportedMediaCommands & _MediaCommand.SEEK}
@@ -292,14 +292,14 @@
                     title={_("popupMediaSeekForward")}
                     on:click={() =>
                         dispatch("seek", { position: currentTime + 5 })}
-                />
+                ></button>
             {/if}
             {#if status.supportedMediaCommands & _MediaCommand.QUEUE_NEXT}
                 <button
                     class="media__next-button ghost"
                     title={_("popupMediaSkipNext")}
                     on:click={() => dispatch("next")}
-                />
+                ></button>
             {/if}
 
             {#if textTracks?.length && status.supportedMediaCommands & _MediaCommand.EDIT_TRACKS}
@@ -373,7 +373,7 @@
                                 });
                             }
                         }}
-                    />
+                    ></button>
                     <input
                         type="range"
                         class="slider media__volume-slider"

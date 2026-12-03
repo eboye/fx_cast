@@ -1,3 +1,4 @@
+import { mount, unmount } from "svelte";
 import Popup from "./Popup.svelte";
 
 // macOS styles
@@ -12,8 +13,8 @@ browser.runtime.getPlatformInfo().then(platformInfo => {
 
 const target = document.getElementById("root");
 if (target) {
-    const popup = new Popup({ target });
+    const popup = mount(Popup, { target });
     window.addEventListener("unload", () => {
-        popup.$destroy();
+        unmount(popup);
     });
 }

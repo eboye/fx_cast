@@ -1,3 +1,4 @@
+import { mount } from "svelte";
 import Options from "./Options.svelte";
 
 // macOS styles
@@ -19,5 +20,5 @@ browser.runtime.getPlatformInfo().then(platformInfo => {
 
 const target = document.getElementById("root");
 if (target) {
-    new Options({ target });
+    mount(Options, { target });
 }

@@ -447,7 +447,7 @@
             class="search-clear ghost"
             title={_("popupSearchClear")}
             on:click={handleSearchClear}
-        />
+        ></button>
     </div>
 {/if}
 
