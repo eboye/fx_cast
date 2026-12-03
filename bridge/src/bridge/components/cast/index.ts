@@ -115,10 +115,37 @@ export function handleCastMessage(messaging: Messenger, message: Message) {
             const { receiverDevice } = message.data;
 
             const client = new CastClient();
+
+            /**
+             * Close the connection once the receiver responds to STOP
+             * (or after a timeout). castv2 closes by destroying the
+             * socket, so disconnecting immediately could drop the
+             * message.
+             */
+            let disconnectTimeoutId: NodeJS.Timeout | undefined;
+            let disconnected = false;
+            const disconnect = () => {
+                if (disconnected) return;
+                disconnected = true;
+                clearTimeout(disconnectTimeoutId);
+                client.disconnect();
+            };
+
             client
-                .connect(receiverDevice.host, { port: receiverDevice.port })
+                .connect(receiverDevice.host, {
+                    port: receiverDevice.port,
+                    onReceiverMessage: disconnect
+                })
                 .then(() => {
                     (client.sendReceiverMessage as any)({ type: "STOP" });
+                    disconnectTimeoutId = setTimeout(disconnect, 5000);
+                })
+                .catch(err => {
+                    // Unhandled, this rejection crashes the bridge (#275)
+                    console.error(
+                        `Failed to stop session on ${receiverDevice.host}:`,
+                        err
+                    );
                 });
 
             break;
