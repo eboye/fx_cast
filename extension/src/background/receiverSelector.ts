@@ -42,8 +42,11 @@ interface ReceiverSelectorEvents {
  * extension page hosted within.
  */
 export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorEvents> {
-    /** Popup window ID. */
+    /** Popup window ID (fallback window mode only). */
     private windowId?: number;
+
+    /** Whether the selector is open as the toolbar button's popup. */
+    private isActionPopupOpen = false;
 
     /** Message port to extension page. */
     private messagePort?: Port;
@@ -67,9 +70,6 @@ export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorE
         this.onWindowsRemoved = this.onWindowsRemoved.bind(this);
         this.onWindowsFocusChanged = this.onWindowsFocusChanged.bind(this);
 
-        browser.windows.onRemoved.addListener(this.onWindowsRemoved);
-        browser.windows.onFocusChanged.addListener(this.onWindowsFocusChanged);
-
         /**
          * Handle incoming message channel connection from popup
          * window script.
@@ -79,7 +79,7 @@ export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorE
 
     /** Is receiver selector window currently open. */
     get isOpen() {
-        return this.windowId !== undefined;
+        return this.windowId !== undefined || this.isActionPopupOpen;
     }
 
     /**
@@ -96,13 +96,18 @@ export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorE
         this.pageInfo = opts.pageInfo;
 
         // If popup already exists, close it
-        if (this.windowId) {
-            await browser.windows.remove(this.windowId);
-        }
+        await this.close();
 
         this.devices = opts.devices;
         this.defaultMediaType = opts.defaultMediaType;
         this.availableMediaTypes = opts.availableMediaTypes;
+        this.wasReceiverSelected = false;
+        this.messagePortDisconnected = false;
+
+        // Prefer the toolbar button's popup, like other add-ons.
+        if (await this.openActionPopup(opts.pageInfo?.tabId)) {
+            return;
+        }
 
         const popupSizePosition = {
             width: 400,
@@ -151,6 +156,55 @@ export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorE
         });
 
         this.windowId = popup.id;
+        browser.windows.onRemoved.addListener(this.onWindowsRemoved);
+        browser.windows.onFocusChanged.addListener(this.onWindowsFocusChanged);
+    }
+
+    /**
+     * Opens the selector as the toolbar button's popup. Returns false
+     * if Firefox can't show it (e.g. the button isn't in the toolbar
+     * or the window isn't focused), so the caller falls back to a
+     * popup window.
+     */
+    private async openActionPopup(tabId?: number) {
+        let windowId: number | undefined;
+        if (tabId !== undefined) {
+            try {
+                windowId = (await browser.tabs.get(tabId)).windowId;
+            } catch {
+                // Tab gone; use the current window
+            }
+        }
+
+        try {
+            /**
+             * The popup is only set while opening it, so that a plain
+             * toolbar click still reaches action.onClicked and goes
+             * through triggerCast for the active tab.
+             */
+            await browser.action.setPopup({ popup: POPUP_URL });
+            await browser.action.openPopup(
+                windowId !== undefined ? { windowId } : undefined
+            );
+            this.isActionPopupOpen = true;
+            return true;
+        } catch (err) {
+            logger.log("Toolbar popup unavailable, using a window.", err);
+            return false;
+        } finally {
+            await browser.action.setPopup({ popup: "" });
+        }
+    }
+
+    /** Handles the toolbar popup closing (its page port disconnects). */
+    private onActionPopupClosed() {
+        if (!this.isActionPopupOpen) return;
+        this.isActionPopupOpen = false;
+
+        if (!this.wasReceiverSelected) {
+            this.dispatchEvent(new CustomEvent("cancelled"));
+        }
+        this.dispatchEvent(new CustomEvent("close"));
     }
 
     /** Updates receiver devices displayed in the receiver selector. */
@@ -173,8 +227,14 @@ export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorE
         }
 
         if (this.messagePort && !this.messagePortDisconnected) {
+            // Toolbar popups can only be closed from inside.
+            if (this.isActionPopupOpen) {
+                this.messagePort.postMessage({ subject: "popup:close" });
+            }
             this.messagePort.disconnect();
+            this.messagePortDisconnected = true;
         }
+        this.onActionPopupClosed();
     }
 
     /**
@@ -193,8 +253,10 @@ export default class ReceiverSelector extends TypedEventTarget<ReceiverSelectorE
 
         this.messagePort = port;
         this.messagePort.onMessage.addListener(this.onPopupMessage);
-        this.messagePort.onDisconnect.addListener(() => {
+        this.messagePort.onDisconnect.addListener(disconnected => {
+            if (disconnected !== this.messagePort) return;
             this.messagePortDisconnected = true;
+            this.onActionPopupClosed();
         });
 
         if (

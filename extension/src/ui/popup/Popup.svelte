@@ -47,6 +47,25 @@
     /** Whether current page URL matches a whitelist pattern. */
     let isPageWhitelisted = false;
 
+    /**
+     * MV3 host permissions are opt-in in Firefox. Without them the
+     * extension can't hook any site's Cast SDK, so nothing is castable.
+     */
+    const SITE_ACCESS = { origins: ["<all_urls>"] };
+    let hasSiteAccess = true;
+
+    async function requestSiteAccess() {
+        // Must run straight from the click to count as a user action
+        const granted = await browser.permissions.request(SITE_ACCESS);
+        if (!granted) return;
+
+        hasSiteAccess = true;
+        if (pageInfo) {
+            await browser.tabs.reload(pageInfo.tabId);
+        }
+        window.close();
+    }
+
     /** Whether casting to a device been initiated from this selector. */
     let isConnecting = false;
 
@@ -67,6 +86,18 @@
         // If the page is not whitelisted
         !isPageWhitelisted &&
         // If an app is not already loaded on the page
+        !(availableMediaTypes & ReceiverSelectorMediaType.App);
+
+    /**
+     * Whether to display the reload banner: a known app's page is
+     * allowed to cast but has no sender loaded, e.g. because the tab
+     * loaded before the extension started (session restore, update).
+     */
+    $: shouldSuggestReload =
+        hasSiteAccess &&
+        knownApp &&
+        pageInfo &&
+        (!opts?.siteWhitelistEnabled || isPageWhitelisted) &&
         !(availableMediaTypes & ReceiverSelectorMediaType.App);
 
     /**
@@ -116,6 +147,8 @@
         port.onMessage.addListener(onMessage);
 
         browserWindow = await browser.windows.getCurrent();
+
+        hasSiteAccess = await browser.permissions.contains(SITE_ACCESS);
 
         opts = await options.getAll();
         options.addEventListener("changed", async ev => {
@@ -172,6 +205,10 @@
                 pageInfo = message.data.pageInfo;
                 break;
 
+            case "popup:close":
+                window.close();
+                break;
+
             case "popup:update": {
                 isBridgeCompatible = message.data.isBridgeCompatible;
 
@@ -201,7 +238,9 @@
 
     /** Resize browser window to fit content height. */
     function fitWindowHeight() {
-        if (browserWindow?.id === undefined) return;
+        // Toolbar popups size themselves; only resize a popup window.
+        if (browserWindow?.id === undefined || browserWindow.type !== "popup")
+            return;
         browser.windows.update(browserWindow.id, {
             height: Math.ceil(
                 document.body.clientHeight +
@@ -396,6 +435,30 @@
             }}
         >
             {_("popupWhitelistAddToWhitelist")}
+        </button>
+    </div>
+{/if}
+
+{#if !hasSiteAccess}
+    <div class="banner banner--warn">
+        {_("popupSiteAccessMissing")}
+        <button on:click={requestSiteAccess}>
+            {_("popupSiteAccessAllow")}
+        </button>
+    </div>
+{/if}
+
+{#if shouldSuggestReload}
+    <div class="banner banner--info">
+        {_("popupReloadToCast", knownApp?.name)}
+        <button
+            on:click={async () => {
+                if (!pageInfo) return;
+                await browser.tabs.reload(pageInfo.tabId);
+                window.close();
+            }}
+        >
+            {_("popupReloadToCastButton")}
         </button>
     </div>
 {/if}

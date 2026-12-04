@@ -55,6 +55,8 @@ type ExtensionMessageDefinitions = {
         defaultMediaType?: ReceiverSelectorMediaType;
         availableMediaTypes?: ReceiverSelectorMediaType;
     };
+    /** Asks the selector popup to close itself. */
+    "popup:close": undefined;
 
     /**
      * Sent from the selector popup when a receiver has been

@@ -43,6 +43,28 @@
         "message": "Add to Whitelist",
         "description": "Receiver selector whitelist suggestion banner button label."
     },
+    "popupSiteAccessMissing": {
+        "message": "fx_cast needs access to websites to cast from them",
+        "description": "Receiver selector banner label shown when the extension's host permissions haven't been granted."
+    },
+    "popupSiteAccessAllow": {
+        "message": "Allow",
+        "description": "Receiver selector site access banner button label."
+    },
+    "popupReloadToCast": {
+        "message": "Reload $appName$ to cast from it",
+        "description": "Receiver selector banner label shown when a known app's page loaded before the extension could hook into it.",
+        "placeholders": {
+            "appName": {
+                "content": "$1",
+                "example": "YouTube"
+            }
+        }
+    },
+    "popupReloadToCastButton": {
+        "message": "Reload",
+        "description": "Receiver selector reload banner button label."
+    },
     "popupMediaTypeApp": {
         "message": "this site's app",
         "description": "Receiver selector media type <option> text for current site's sender application."
